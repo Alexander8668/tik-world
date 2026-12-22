@@ -1,0 +1,780 @@
+html { background: #2a1a0a; }
+body { margin: 0; padding: 0; background: #2a1a0a; overflow: hidden;
+    font-family: 'Segoe UI', system-ui, sans-serif; color: #333;
+    height: 100vh; height: 100dvh; position: fixed; inset: 0; }
+  canvas { display: block; cursor: crosshair; }
+  canvas.dragging { cursor: grabbing; }
+  /* Десктоп: #actionBar — единая строка в правом-верхнем углу.
+   * #panel — вторичные (меню/престиж/debug), #bottomPanel — игровые
+   * действия. На мобиле #actionBar «растворяется», #panel и #bottomPanel
+   * позиционируются независимо (top-right и bottom-right соответственно). */
+  #actionBar { position: fixed; top: 14px; right: 16px; display: flex; gap: 6px;
+    z-index: 5; flex-wrap: nowrap;
+    max-width: min(calc(100vw - 32px), 600px); }
+  #panel, #bottomPanel { display: flex; gap: 6px;
+    flex-wrap: wrap; justify-content: flex-end; }
+  #actionBar button { font: 12px system-ui, sans-serif; padding: 7px 12px;
+    background: linear-gradient(180deg, #ffffff, #f4f4f8);
+    border: 1px solid #e0e0ec; border-radius: 9px;
+    cursor: pointer; color: #444; min-width: 42px;
+    box-shadow: 0 1px 2px rgba(60,60,120,0.06), inset 0 1px 0 rgba(255,255,255,0.9);
+    transition: all .14s ease; }
+  #actionBar button:hover { border-color: #b0b0d0;
+    background: linear-gradient(180deg, #ffffff, #eef0ff);
+    box-shadow: 0 3px 10px rgba(80,80,160,0.18), inset 0 1px 0 rgba(255,255,255,0.9);
+    transform: translateY(-1px); }
+  #actionBar button:active { transform: translateY(0);
+    box-shadow: 0 1px 2px rgba(60,60,120,0.10); }
+  #actionBar button.aim-on { background: #e25555; color: #fff; border-color: #e25555; }
+  #actionBar button.tree-btn { background: linear-gradient(180deg,#d0e8d0,#a8d8a8);
+                            color: #2a5a2a; border-color: #7ab07a; font-weight: 700; }
+  #actionBar button#prestigeBtn { display: none;
+    background: linear-gradient(180deg,#f2c94c,#e8b73a); color: #4a3010;
+    border-color: #b08920; font-weight: 700; animation: pulse 1.6s ease-in-out infinite; }
+  #actionBar button#prestigeBtn.shown { display: inline-block; }
+  #actionBar button#debugBtn { display: none; background: #2a1a3a; color: #ff8;
+    border-color: #6a3a8a; font-weight: 700; }
+  #actionBar button#debugBtn.shown { display: inline-block; }
+  #actionBar button#waveBtn { background: linear-gradient(180deg,#ffb060,#e08020);
+    color: #4a2010; border-color: #b06020; font-weight: 700; }
+  #actionBar button#waveBtn.cooldown { opacity: .45; cursor: not-allowed; }
+  @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(232,183,58,.7);}
+                     50%{box-shadow:0 0 0 6px rgba(232,183,58,0);} }
+  #currencies { position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; pointer-events: none; user-select: none; z-index: 4; }
+  .curr { font: 600 14px system-ui, sans-serif;
+    background: #fff; padding: 6px 14px; border-radius: 20px;
+    border: 1px solid #e0d8f2; box-shadow: 0 2px 8px rgba(80,60,140,0.08);
+    display: flex; align-items: center; gap: 6px; color: #4a3a7a; }
+  .curr.gold { color: #8a6520; border-color: #efe0b8; }
+  .curr.cherry { color: #b8323c; border-color: #f0c0c8; }
+  #traderPanel { position: fixed; top: 70px; right: 16px; width: 340px;
+    background: linear-gradient(180deg,#fffaee,#f7efd8);
+    border: 1px solid #d8c8a0; border-radius: 12px; padding: 0; z-index: 6; display: none;
+    box-shadow: 0 8px 30px rgba(100,80,30,0.18); overflow: hidden; }
+  #traderReopen {
+    display: none;
+    position: fixed; top: 70px; right: 16px; z-index: 6;
+    width: 48px; height: 48px; border-radius: 50%;
+    background: linear-gradient(180deg,#fffaee,#f5e8c4);
+    border: 1px solid #d8c8a0; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(100,80,30,0.25);
+    font-size: 22px;
+  }
+  #traderReopen.shown { display: block; }
+  #traderReopen:hover { background: linear-gradient(180deg,#fffdf5,#faeec8); }
+  #traderPanel.shown { display: block; }
+  .tr-header { font-size: 14px; font-weight: 700; color: #6a4a10;
+    padding: 10px 14px; border-bottom: 1px solid #e8dcb8;
+    background: linear-gradient(180deg,#fdf5dc,#f5e8c4);
+    display: flex; justify-content: space-between; align-items: center; }
+  .tr-header .gold-val { color: #a87820; font-size: 13px; font-weight: 600; }
+  .tr-header .close-btn { background: #ebd8b0; border: 1px solid #c8b890;
+    color: #6a4a10; width: 24px; height: 24px; border-radius: 6px;
+    font-size: 16px; cursor: pointer; padding: 0; font-weight: 700; }
+  .tr-body { padding: 8px 12px 12px; }
+  .tr-section { font-size: 10px; color: #a08a60; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .7px; margin: 10px 0 5px 2px; }
+  .tr-items { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .item { display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 5px 8px; border: 1px solid #e0d0a8; border-radius: 7px;
+    background: linear-gradient(180deg, #ffffff, #fdfaf2);
+    cursor: pointer; user-select: none; transition: all .14s ease;
+    box-shadow: 0 1px 2px rgba(120,90,40,0.06); }
+  .item:hover:not(.disabled):not(.maxed) {
+    background: linear-gradient(180deg, #fffdf6, #fff4d8);
+    border-color: #c8b070; transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(160,120,40,0.18); }
+  .item.disabled { opacity: .42; cursor: not-allowed; }
+  .item.maxed { background: #f0f8f0; border-color: #a8c8a8; }
+  .item .label { font-size: 10px; font-weight: 600; color: #5a4520; }
+  .item .sub   { font-size: 8px; color: #a09070; margin-top: 1px; }
+  .item .cost  { font-size: 10px; color: #b08020; margin-top: 3px; font-weight: 700; }
+  .item .cost.poor { color: #c85050; }
+  .modal { position: fixed; inset: 0; background: rgba(20,20,30,.55);
+    display: none; align-items: center; justify-content: center;
+    z-index: 20; }
+  .modal.shown { display: block; }
+  .modal-content { background: #fff; border-radius: 16px;
+    width: min(94vw, 980px); height: min(90vh, 780px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    display: flex; flex-direction: column; overflow: hidden;
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .modal-content.small { width: min(92vw, 460px); height: auto; max-height: 80vh; }
+  .modal-content.dbg { width: 400px; height: auto; max-height: 85vh; left: auto;
+                       right: 16px; top: 70px; transform: none; }
+  .modal-header { padding: 14px 18px; border-bottom: 1px solid #eee;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 16px; font-weight: 700; color: #333; cursor: move; user-select: none; }
+  .modal-header .no-drag { cursor: default; }
+  .currency-row { display: flex; gap: 12px; font-size: 13px; font-weight: 600; align-items: center; }
+  .c-shard { color: #7a5ae0; } .c-cherry { color: #e03050; } .c-gold { color: #e8b73a; }
+  .modal-close { background: #f4f4f8; border: 1px solid #ddd; width: 32px; height: 32px;
+    border-radius: 8px; cursor: pointer; font-size: 18px; font-weight: 700;
+    color: #666; display: flex; align-items: center; justify-content: center; }
+  .modal-body { padding: 14px 18px; overflow-y: auto; }
+  .setting-row { display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid #f0f0f4; font-size: 13px; }
+  .switch { position: relative; width: 40px; height: 22px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; inset: 0; background: #ccc; border-radius: 22px; transition: .2s; cursor: pointer; }
+  .slider:before { content: ''; position: absolute; height: 16px; width: 16px;
+    left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+  .switch input:checked + .slider { background: #4a90e2; }
+  .switch input:checked + .slider:before { transform: translateX(18px); }
+  .tree-viewport { flex: 1; position: relative; overflow: hidden; cursor: grab;
+    background: radial-gradient(circle at 50% 50%, #f9f4ff 0%, #e6e6f0 100%);
+    /* touch-action: none — браузер отдаёт все touch-жесты элементу.
+       Раньше (auto) на мобиле Chrome/Safari перехватывал touchmove для
+       скролла страницы, наш preventDefault() игнорировался, дерево
+       дёргалось на 5-20px при каждом тапе — визуально «съезжало». */
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none; }
+  .ui-tab[data-tab="tree"] {
+    /* На мобиле .ui-tab имеет overflow: auto — при transform .tree-inner
+       появляется скроллбар и .ui-tab скроллится по touch, ломая pan.
+       Для дерева скролл не нужен — оно внутри .tree-viewport. */
+    overflow: hidden !important;
+  }
+  .tree-viewport.dragging { cursor: grabbing; }
+  .tree-inner { position: absolute; left: 0; top: 0;
+    transform-origin: 0 0; }
+  .tree-svg { position: absolute; left: 0; top: 0;
+    display: block; pointer-events: none; }
+  .tree-node { position: absolute; transform: translate(-50%,-50%);
+    width: 78px; min-height: 40px; padding: 2px 3px; background: #fff;
+    border: 2px solid #ccc; border-radius: 7px; text-align: center;
+    cursor: pointer; user-select: none; box-sizing: border-box;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.08); font-family: system-ui, sans-serif;
+    transition: box-shadow .12s, transform .12s, border-color .12s; }
+  .tree-node:hover:not(.locked):not(.maxed):not(.hidden) {
+    box-shadow: 0 6px 18px rgba(0,0,0,0.16); border-color: #888;
+    transform: translate(-50%,-50%) scale(1.08); z-index: 3; }
+  .tree-node.locked { opacity: .45; cursor: not-allowed; }
+  .tree-node.hidden { opacity: 0; pointer-events: none; }
+  .tree-node.maxed { background: linear-gradient(180deg,#d0f0d0,#a8e0a8);
+    border-color: #4a9a4a; box-shadow: 0 0 0 2px rgba(80,180,80,0.3), 0 4px 12px rgba(80,180,80,0.3); }
+  .tree-node.maxed .tn-name { color: #1a4a1a; }
+  .tree-node.maxed .tn-level { color: #3a6a3a; }
+  .tree-node.maxed .tn-cost { color: #2a7a2a; font-size: 12px; }
+  .tree-node.gold { border-color: #e8b73a; }
+  .tree-node.gold .tn-cost { color: #a87820; }
+  .tree-node.gold.maxed {
+    background: linear-gradient(180deg,#ffecb0,#ffd060);
+    border-color: #c8a020;
+    box-shadow: 0 0 0 2px rgba(232,183,58,0.4), 0 4px 12px rgba(200,160,32,0.35);
+  }
+  .tree-node.cherry { border-color: #e85060; background: #fff5f6; }
+  .tree-node.cherry.maxed { background: linear-gradient(180deg,#ffd5dd,#ffb8c4);
+    border-color: #c04050; box-shadow: 0 0 0 2px rgba(200,80,100,0.3), 0 4px 12px rgba(200,80,100,0.3); }
+  .tree-node.branch-prod   { border-top: 4px solid #2a8a4a; }
+  .tree-node.branch-constr { border-top: 4px solid #3a7acc; }
+  .tree-node.branch-atk    { border-top: 4px solid #c84040; }
+  .tree-node.branch-end    { border-top: 4px solid #8a50b0; }
+  .tree-node.leaf { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
+  .tree-node.leaf:not(.maxed):not(.locked):not(.cherry):not(.gold) {
+    background: linear-gradient(180deg, #ffffff 0%, #f4fbf0 100%); }
+  .tn-name { font-size: 8.5px; font-weight: 700; color: #333; line-height: 1.05; }
+  .tn-level { font-size: 7.5px; color: #888; margin-top: 1px; }
+  .tn-sub { font-size: 7px; color: #999; margin-top: 1px; line-height: 1.05; min-height: 12px; }
+  .tn-cost { font-size: 8.5px; font-weight: 700; margin-top: 1px; color: #4a8a3a; }
+  .tn-cost.cherry { color: #d04050; }
+  .tn-cost.poor { color: #c85050; }
+  .tree-center { position: absolute; left: 1200px; top: 900px;
+    transform: translate(-50%,-50%);
+    width: 54px; height: 54px; border-radius: 50%;
+    background: linear-gradient(135deg,#f2c94c,#d4a028);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; box-shadow: 0 4px 14px rgba(180,140,40,0.4);
+    border: 2px solid #fff; z-index: 0; pointer-events: none; }
+  .tree-hint { display: none; }
+  .dbg-btn { font-size: 11px; padding: 5px 9px; border-radius: 6px;
+    border: 1px solid #ccc; background: #f8f8fc; cursor: pointer; margin: 2px; }
+  .dbg-log { background: #111; color: #8f8; font: 11px monospace;
+    padding: 8px; border-radius: 6px; height: 140px; overflow-y: auto;
+    white-space: pre-wrap; word-break: break-word; margin-top: 6px; }
+  .dbg-section { margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; }
+  .dbg-section b { font-size: 12px; color: #555; }
+  /* Валюты и «Сброс» — только на вкладке дерева */
+  #treeModal[data-tab="quests"] .currency-row,
+  #treeModal[data-tab="settings"] .currency-row,
+  #treeModal[data-tab="quests"] #treeResetBtn,
+  #treeModal[data-tab="settings"] #treeResetBtn {
+    display: none !important;
+  }
+  /* UI Panel */
+  .ui-header { cursor: default; gap: 8px; padding: 8px 12px; }
+  .ui-tabs { display: flex; gap: 4px; }
+  .ui-tab-btn {
+    position: relative;
+    font: 600 14px system-ui, sans-serif;
+    padding: 8px 14px;
+    background: linear-gradient(180deg, #fafaff, #eef0ff);
+    border: 1px solid #e0e0ec; border-radius: 8px;
+    cursor: pointer; color: #555;
+    transition: all .14s;
+  }
+  .ui-tab-btn:hover { border-color: #b0b0d0; background: linear-gradient(180deg, #ffffff, #eef0ff); }
+  .ui-tab-btn.active {
+    background: linear-gradient(180deg, #ffffff, #f0f4ff);
+    border-color: #7a9adc;
+    color: #2a4a9a;
+    box-shadow: 0 2px 6px rgba(80,120,200,0.25);
+  }
+  .ui-tab-btn .badge {
+    position: absolute; top: -4px; right: -4px;
+    width: 10px; height: 10px;
+    background: #e04040; color: #fff;
+    border-radius: 50%;
+    border: 1.5px solid #fff;
+    display: none;
+    box-shadow: 0 1px 3px rgba(120,20,20,0.4);
+  }
+  .ui-tab-btn .badge.shown { display: block; }
+  .ui-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+  .ui-tab { display: none; flex: 1; min-height: 0; overflow: auto; }
+  .ui-tab.active { display: flex; flex-direction: column; }
+  /* Квесты */
+  #questPanel {
+    position: fixed; left: 14px; bottom: 14px;
+    width: 260px; max-height: 320px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(245,245,252,0.94));
+    border: 1px solid #d8d8e8; border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(60,50,120,0.14);
+    padding: 10px 12px; z-index: 4; overflow: hidden;
+    font-family: system-ui, sans-serif;
+  }
+  #questPanel .q-title {
+    font-weight: 800; font-size: 12px; color: #5a4a9a;
+    text-transform: uppercase; letter-spacing: .6px;
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px; padding-bottom: 6px;
+    border-bottom: 1px solid #ececf4;
+  }
+  #questPanel .q-title .q-collapse {
+    background: none; border: none; cursor: pointer;
+    color: #8a7ab0; font-size: 14px; padding: 0 4px;
+  }
+  .ui-tab[data-tab="quests"] {
+    padding: 16px 22px;
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+  #questList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 10px;
+    width: 100%;
+  }
+  .quest-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px; border-radius: 8px;
+    background: #fafaff; border: 1px solid #ececf4;
+    font-size: 11.5px; color: #444;
+  }
+  .quest-item.done { opacity: .55; background: #f2fbf2; border-color: #c8e8c8; }
+  .quest-item.done .q-text { text-decoration: line-through; color: #5a7a5a; }
+  .quest-item .q-check {
+    width: 16px; height: 16px; flex-shrink: 0;
+    border: 2px solid #c8c8d8; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: #fff;
+    background: #fff;
+  }
+  .quest-item.done .q-check { background: #4ac24a; border-color: #4ac24a; }
+  .quest-item.done .q-check::after { content: '✓'; }
+  .quest-item .q-body { flex: 1; min-width: 0; }
+  .quest-item .q-text { font-weight: 600; line-height: 1.2; }
+  .quest-item .q-prog { font-size: 10px; color: #9a9ab0; margin-top: 1px; }
+  .quest-item .q-reward {
+    font-size: 10px; font-weight: 700; color: #b08020;
+    background: #fff8e0; padding: 2px 6px; border-radius: 8px;
+    border: 1px solid #f0dca0; white-space: nowrap;
+  }
+  .quest-item.flash { animation: qflash 0.6s ease; }
+  @keyframes qflash { 0% { background: #fff8c0; } 100% { background: #f2fbf2; } }
+  .quest-toast {
+    position: fixed; left: 50%; top: 90px; transform: translateX(-50%);
+    background: linear-gradient(180deg, #fffbe0, #ffe8a0);
+    border: 1px solid #d8b040; border-radius: 12px;
+    padding: 10px 18px; font-weight: 700; color: #6a4a10;
+    font-family: system-ui, sans-serif; font-size: 14px;
+    box-shadow: 0 8px 30px rgba(180,140,40,0.35);
+    z-index: 30; pointer-events: none;
+    opacity: 0; animation: qtoast 3s ease forwards;
+  }
+  @keyframes qtoast {
+    0% { opacity: 0; transform: translate(-50%, -20px) scale(0.9); }
+    15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    85% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -12px) scale(0.98); }
+  }
+  /* Стартовое меню — полноэкранный игровой экран (светлая тема) */
+  #startMenu.modal { background: #eef2f8; }
+  #startMenu.modal.shown { display: block; }
+  #startMenu .menu-screen {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    box-sizing: border-box;
+    background:
+      radial-gradient(ellipse at 50% 30%, #fff8e0 0%, #f0eaf8 38%, #d8e4f0 78%, #c8d8ea 100%);
+  }
+  /* Лёгкая «пыль» / мелкие точки — на светлом фоне почти незаметные */
+  #startMenu .menu-screen::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      radial-gradient(1.5px 1.5px at 15% 22%, rgba(255,255,255,0.85), transparent),
+      radial-gradient(1px   1px   at 35% 60%, rgba(255,255,255,0.55), transparent),
+      radial-gradient(1px   1px   at 62% 18%, rgba(255,255,255,0.65), transparent),
+      radial-gradient(1.5px 1.5px at 78% 45%, rgba(255,255,255,0.5),  transparent),
+      radial-gradient(1px   1px   at 88% 78%, rgba(255,255,255,0.55), transparent),
+      radial-gradient(1px   1px   at 12% 82%, rgba(255,255,255,0.5),  transparent),
+      radial-gradient(1.5px 1.5px at 48% 88%, rgba(255,255,255,0.4),  transparent),
+      radial-gradient(1px   1px   at 26% 12%, rgba(255,255,255,0.6),  transparent);
+    opacity: 0.7;
+  }
+  /* Тёплое «утреннее» сияние позади логотипа */
+  #startMenu .menu-screen::after {
+    content: '';
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 720px; height: 720px;
+    transform: translate(-50%, -60%);
+    background: radial-gradient(circle, rgba(242,201,76,0.22) 0%, rgba(255,220,140,0.06) 40%, transparent 65%);
+    pointer-events: none;
+  }
+  #startMenu .menu-center {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 34px;
+    width: 100%;
+    max-width: 420px;
+  }
+  #startMenu .menu-logo {
+    margin: 0;
+    font: 900 clamp(44px, 12vw, 92px) / 1 'Segoe UI', system-ui, sans-serif;
+    letter-spacing: 0.06em;
+    text-align: center;
+    background: linear-gradient(180deg, #ffe680 0%, #f2c94c 32%, #b08820 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: #f2c94c;
+    filter:
+      drop-shadow(0 2px 0 rgba(255,255,255,0.55))
+      drop-shadow(0 6px 14px rgba(120,80,20,0.35));
+  }
+  #startMenu .menu-play {
+    font: 800 clamp(16px, 4.6vw, 20px) / 1 'Segoe UI', system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    padding: clamp(14px, 3.6vw, 18px) clamp(38px, 12vw, 56px);
+    border-radius: 14px;
+    cursor: pointer;
+    border: 2px solid #b08920;
+    background: linear-gradient(180deg, #ffe680 0%, #f2c94c 45%, #d8a820 100%);
+    color: #3a2408;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.45);
+    box-shadow:
+      0 6px 0 #8a6010,
+      0 10px 26px rgba(0,0,0,0.55),
+      inset 0 1px 0 rgba(255,255,255,0.5);
+    transition: transform .12s ease, box-shadow .12s ease, background .12s ease;
+  }
+  #startMenu .menu-play:hover {
+    background: linear-gradient(180deg, #fff090 0%, #f8d45c 45%, #e0b030 100%);
+    transform: translateY(-2px);
+    box-shadow:
+      0 8px 0 #8a6010,
+      0 14px 30px rgba(0,0,0,0.6),
+      inset 0 1px 0 rgba(255,255,255,0.6);
+  }
+  #startMenu .menu-play:active {
+    transform: translateY(4px);
+    box-shadow:
+      0 2px 0 #8a6010,
+      0 4px 12px rgba(0,0,0,0.5),
+      inset 0 1px 0 rgba(255,255,255,0.5);
+  }
+  #startMenu .menu-secondary {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 280px;
+    align-items: stretch;
+  }
+  #startMenu .menu-small {
+    font: 600 14px system-ui, sans-serif;
+    padding: 12px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    border: 1px solid rgba(120,90,160,0.22);
+    background: rgba(255,255,255,0.55);
+    color: #5a4a90;
+    transition: all .14s ease;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    box-shadow: 0 2px 6px rgba(80,60,120,0.08);
+  }
+  #startMenu .menu-small:hover {
+    background: rgba(255,255,255,0.85);
+    border-color: rgba(200,160,60,0.55);
+    color: #a87820;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(180,140,40,0.18);
+  }
+  #startMenu .menu-small.danger { color: #c04050; }
+  #startMenu .menu-small.danger:hover {
+    color: #b02030;
+    border-color: rgba(200,60,80,0.55);
+    background: rgba(255,240,242,0.9);
+  }
+  #startMenu .menu-version {
+    position: absolute;
+    right: 18px;
+    bottom: 16px;
+    font: 500 11px system-ui, sans-serif;
+    color: rgba(80,70,110,0.55);
+    letter-spacing: 0.1em;
+    z-index: 3;
+  }
+  #startMenu .menu-scene {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 42vh;
+    max-height: 340px;
+    min-height: 180px;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.95;
+  }
+  #startMenu .menu-scene svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  @media (max-width: 720px) {
+    #startMenu .menu-scene {
+      height: 34vh;
+      min-height: 140px;
+      opacity: 0.85;
+    }
+  }
+  @media (max-height: 560px) {
+    #startMenu .menu-scene {
+      height: 30vh;
+      min-height: 110px;
+    }
+  }
+  /* Настройки, открытые из главного меню — светлая стилизация */
+  #treeModal.menu-mode .ui-tabs { display: none !important; }
+  #treeModal.menu-mode .currency-row { display: none !important; }
+  #treeModal.menu-mode #treeResetBtn { display: none !important; }
+  #treeModal.menu-mode .modal-content {
+    background: #fff;
+    border: 1px solid #ececf4;
+    box-shadow:
+      0 20px 60px rgba(60,50,120,0.25),
+      0 4px 14px rgba(60,50,120,0.1);
+  }
+  #treeModal.menu-mode .ui-header {
+    background: linear-gradient(180deg, #fafaff, #f4f0ff);
+    border-bottom: 1px solid #ececf4;
+    padding: 14px 20px;
+    gap: 12px;
+  }
+  #treeModal.menu-mode .ui-header::before {
+    content: '⚙ НАСТРОЙКИ';
+    font: 800 17px 'Segoe UI', system-ui, sans-serif;
+    letter-spacing: 0.14em;
+    color: #6a5aa0;
+    margin-right: auto;
+  }
+  #treeModal.menu-mode .modal-close {
+    background: #f4f4f8;
+    border: 1px solid #ddd;
+    color: #666;
+  }
+  #treeModal.menu-mode .modal-close:hover {
+    background: #ececf4;
+    border-color: #b0b0d0;
+    color: #444;
+  }
+  #treeModal.menu-mode .modal-body { background: #fff; }
+  #treeModal.menu-mode .setting-row {
+    border-bottom-color: #f0f0f4;
+    color: #444;
+  }
+  #treeModal.menu-mode .setting-row > span {
+    color: #444;
+    font-weight: 600;
+  }
+  #treeModal.menu-mode .switch .slider { background: #ccc; }
+  #treeModal.menu-mode .switch input:checked + .slider {
+    background: #4a90e2;
+  }
+  #treeModal.menu-mode .switch .slider:before { background: #fff; }
+  #treeModal.menu-mode input[type=range] {
+    accent-color: #4a90e2;
+    filter: none;
+  }
+
+  /* Стилизованное подтверждение — светлая тема */
+  #confirmModal.modal.shown { display: block; background: transparent; }
+  #confirmModal.modal {
+    background:
+      radial-gradient(ellipse at 50% 30%, #fff8e0 0%, #f0eaf8 38%, #d8e4f0 78%, #c8d8ea 100%);
+  }
+  #confirmModal .confirm-content {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(92vw, 420px);
+    padding: 30px 26px 22px;
+    background: linear-gradient(180deg, #ffffff 0%, #fbf7ff 100%);
+    border: 1px solid rgba(180,140,60,0.35);
+    border-radius: 18px;
+    box-shadow:
+      0 24px 60px rgba(80,60,120,0.18),
+      0 6px 18px rgba(80,60,120,0.10),
+      inset 0 1px 0 rgba(255,255,255,0.9);
+    z-index: 2;
+    text-align: center;
+  }
+  #confirmModal .confirm-glow {
+    position: absolute;
+    left: 50%; top: -20%;
+    width: 300px; height: 300px;
+    transform: translateX(-50%);
+    background: radial-gradient(circle, rgba(242,201,76,0.22) 0%, transparent 65%);
+    pointer-events: none;
+    z-index: -1;
+  }
+  #confirmModal .confirm-title {
+    font: 800 clamp(20px, 5.4vw, 24px) / 1.2 'Segoe UI', system-ui, sans-serif;
+    letter-spacing: 0.03em;
+    background: linear-gradient(180deg, #d8a820 0%, #a87820 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: #a87820;
+    margin-bottom: 12px;
+  }
+  #confirmModal .confirm-text {
+    font: 500 clamp(13px, 3.6vw, 14.5px) / 1.5 'Segoe UI', system-ui, sans-serif;
+    color: #5a5570;
+    margin-bottom: 22px;
+  }
+  #confirmModal .confirm-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  #confirmModal .confirm-btn {
+    font: 700 clamp(13px, 3.6vw, 14.5px) / 1 'Segoe UI', system-ui, sans-serif;
+    letter-spacing: 0.05em;
+    padding: 12px 20px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all .14s ease;
+    min-width: 130px;
+  }
+  #confirmModal .confirm-btn.cancel {
+    background: #f4f0ff;
+    border: 1px solid #ddd6ec;
+    color: #5a4a90;
+  }
+  #confirmModal .confirm-btn.cancel:hover {
+    background: #eae4ff;
+    border-color: #b8a8e0;
+    color: #4a3a80;
+  }
+  #confirmModal .confirm-btn.ok {
+    background: linear-gradient(180deg, #ffe680 0%, #f2c94c 45%, #d8a820 100%);
+    border: 2px solid #b08920;
+    color: #3a2408;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.4);
+    box-shadow:
+      0 4px 0 #8a6010,
+      0 8px 22px rgba(180,140,40,0.35),
+      inset 0 1px 0 rgba(255,255,255,0.5);
+  }
+  #confirmModal .confirm-btn.ok:hover {
+    background: linear-gradient(180deg, #fff090 0%, #f8d45c 45%, #e0b030 100%);
+    transform: translateY(-1px);
+    box-shadow:
+      0 5px 0 #8a6010,
+      0 10px 26px rgba(180,140,40,0.45),
+      inset 0 1px 0 rgba(255,255,255,0.55);
+  }
+  #confirmModal .confirm-btn.ok:active {
+    transform: translateY(3px);
+    box-shadow:
+      0 1px 0 #8a6010,
+      0 4px 12px rgba(180,140,40,0.3),
+      inset 0 1px 0 rgba(255,255,255,0.4);
+  }
+
+  /* Адаптив */
+  @media (max-width: 860px) {
+    #actionBar {
+      top: 10px; right: 10px; gap: 4px;
+      max-width: calc(100vw - 20px);
+    }
+    #panel, #bottomPanel { gap: 4px; }
+    #actionBar button {
+      font-size: 11px; padding: 6px 9px;
+      min-width: 40px; min-height: 40px;
+    }
+    #currencies {
+      top: 10px; gap: 5px;
+    }
+    .curr {
+      font-size: 12px; padding: 4px 9px;
+    }
+    #traderPanel { top: 60px; right: 10px; width: min(340px, calc(100vw - 20px)); }
+    #traderReopen { top: 60px; right: 10px; width: 42px; height: 42px; font-size: 18px; }
+    #questPanel {
+      width: 220px; max-height: 260px;
+      left: 10px; bottom: 10px;
+    }
+  }
+  @media (max-width: 620px) {
+    #currencies {
+      top: auto; bottom: 10px;
+      left: 10px; transform: none;
+    }
+    /* Мобилка: #actionBar перестаёт быть флекс-контейнером (position:
+     * static). Дочерние #panel и #bottomPanel — каждый сам по себе
+     * position: fixed. #panel — вторичные кнопки сверху-справа,
+     * #bottomPanel — игровые действия внизу-справа (зона большого
+     * пальца). column-reverse + порядок в DOM: waveBtn (последний)
+     * оказывается внизу — самое частое действие ближе к пальцу. */
+    #actionBar {
+      position: static;
+      display: block;
+      max-width: none;
+    }
+    #panel {
+      position: fixed;
+      top: 8px; right: 8px; z-index: 5;
+      display: flex; gap: 6px;
+      flex-wrap: wrap; justify-content: flex-end;
+      max-width: calc(100vw - 16px);
+    }
+    #bottomPanel {
+      position: fixed;
+      right: 8px;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+      z-index: 5;
+      display: flex; flex-direction: column-reverse;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    #actionBar button {
+      padding: 8px 10px;
+      min-width: 44px; min-height: 44px;
+      font-size: 15px;
+    }
+    #traderPanel { top: 54px; width: calc(100vw - 16px); right: 8px; }
+    #traderReopen { top: 54px; right: 8px; width: 38px; height: 38px; font-size: 16px; }
+    #questPanel {
+      width: calc(100vw - 16px); max-height: 40vh;
+      left: 8px; bottom: 60px;
+    }
+    .ui-tab-btn { padding: 6px 10px; font-size: 13px; }
+    .modal-content { width: calc(100vw - 16px); height: calc(100vh - 16px); }
+  }
+
+/* Ускорение рендера дерева навыков (~86 карточек + SVG-рёбра).
+ * Без этих подсказок браузер на телефоне тратит 10-20 мс на кадр только
+ * на компоновку/растеризацию дерева, давая ощутимые «тормоза».
+ *   - will-change: transform — вынести слой на GPU (scale меняется только
+ *     при open/zoom, но подсказка помогает и при первом рендере)
+ *   - contain: layout style paint — изолировать layout/paint внутри
+ *     #treeInner (canvas под ним не пересчитывается)
+ *   - transform-origin: 0 0 — совпадает с расчётами centerTree (panX/panY
+ *     от верхнего левого угла), устраняет «съезд в правый нижний угол». */
+#treeInner {
+  transform-origin: 0 0;
+  /* contain: layout style — без paint. Раньше был paint, который обрезает
+     содержимое по границам #treeInner. Узлы с box-shadow/transform
+     translate(-50%,-50%) на краю (#treeInner 1400×1400, узел в (0,0))
+     выходят за границы — обрезаются, визуально «съезд в угол».
+     layout style остаются — изоляция layout/style сохраняется, но без
+     обрезки. На ноутбуке это не было заметно (большой viewport, узлы
+     в глубине), на телефоне при сильном fit_all каждый крайний узел
+     оказывался на границе холста. */
+  contain: layout style;
+}
+#treeInner .tree-svg {
+  contain: layout paint;
+}
+/* will-change: transform ВЕРНУЛИ. Без него pan дерева на мобиле =
+ * перерисовка всех 86 карточек + 120 SVG-рёбер каждый кадр — 15–20 fps
+ * при перетаскивании (на десктопе незаметно: GPU мощнее в 5–20×).
+ * Мыло при смене zoom («отдалил-закрыл-открыл-приблизил») решается в JS
+ * точечно: на окончание жеста (wheel debounce 80 мс, touchend после
+ * pinch, _restoreTreeViewOrCenter) вызывается _reflowTreeLayer() —
+ * временно снимает will-change, force reflow, возвращает. GPU-слой
+ * пересоздаётся под текущий scale — чёткий текст. */
+/* will-change: transform ТОЛЬКО во время жеста (.tree-panning). Раньше
+ * висел постоянно при #treeModal.shown — GPU-слой растрирован в текущем
+ * zoom. Hover на карточку поднимал её на свой слой → чёткий текст; уход
+ * курсора возвращал в растянутый родительский слой → снова мутный.
+ * Это ровно «навёл — чётко, отвёл — мутно». Плюс после pinch/колеса
+ * слой растягивался до нового масштаба (мыло при отдалил-приблизил).
+ *
+ * Теперь: в покое слоя нет, браузер растеризует каждый кадр в реальном
+ * масштабе (чётко). На touchmove/mousemove/wheel класс .tree-panning
+ * включается → GPU-композитинг (плавный pan на мобиле). После жеста —
+ * класс снимается, слой пересоздаётся под текущий zoom. */
+#treeModal.shown #treeInner.tree-panning {
+  will-change: transform;
+}
+/* Изоляция layout/style на карточках. content-visibility НЕ используем —
+ * на первом показе он даёт fallback-растеризацию offscreen-карточек
+ * (contain-intrinsic-size), а при попадании в viewport догружает полное
+ * разрешение → «мыльный первый кадр, резкий второй». contain — безопасно. */
+.tree-node {
+  contain: layout style;
+}
+
+/* Свёрнутая панель торговца (после приезда — по умолчанию).
+ * Видна только шапка: таймер, голда, кнопки – и ×. Тело (.tr-body с
+ * покупками/продажей/слайдерами) скрыто, панель занимает узкую полоску
+ * и не перекрывает игру. Развернуть — кнопка «+» в шапке или 🛒. */
+#traderPanel.minimized {
+  width: auto;
+  min-width: 240px;
+  max-width: min(340px, calc(100vw - 32px));
+}
+#traderPanel.minimized .tr-body { display: none; }
+#traderPanel.minimized .tr-header { border-bottom: none; }
+#traderPanel.minimized #trTimer { margin-right: 4px; }
+@media (max-width: 860px) {
+  #traderPanel.minimized {
+    width: auto;
+    max-width: calc(100vw - 20px);
+  }
+}
+@media (max-width: 620px) {
+  #traderPanel.minimized {
+    width: auto;
+    max-width: calc(100vw - 16px);
+  }
+}
