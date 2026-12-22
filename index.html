@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Tik World</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="actionBar">
+  <div id="panel">
+    <button id="uiBtn" title="Меню (Tab)">☰</button>
+    <button id="prestigeBtn" title="Престиж">🔄</button>
+    <button id="debugBtn" title="Debug">🐞</button>
+  </div>
+  <div id="bottomPanel">
+    <button id="aimBtn" title="Прицел" style="display:none">🎯</button>
+    <button id="pauseBtn" title="Пауза (пробел)">⏸</button>
+    <button id="timeSpeedBtn" title="Ускорение ×2" style="display:none">⏩</button>
+    <button id="liftSlowBtn" title="Замедлить лифт" style="display:none">⬇</button>
+    <button id="liftFastBtn" title="Ускорить лифт" style="display:none">⬆</button>
+    <button id="resetCam" title="Сброс камеры">⌂</button>
+    <button id="waveBtn" title="Начать волну сейчас">⚔</button>
+  </div>
+</div>
+<button id="traderReopen" title="Открыть торговца">🛒</button>
+<div id="currencies">
+  <div class="curr"><span class="icon shard">◆</span><span id="shardsVal">0</span></div>
+  <div class="curr gold"><span class="icon gold">◉</span><span id="goldVal">0</span></div>
+  <div class="curr cherry"><span class="icon cherry">🍒</span><span id="cherriesVal">0</span></div>
+</div>
+
+<div class="modal shown" id="startMenu">
+  <div class="menu-screen">
+    <div class="menu-center">
+      <h1 class="menu-logo">TIK WORLD</h1>
+      <button class="menu-play" id="menuPlay">▶ ИГРАТЬ</button>
+      <div class="menu-secondary">
+        <button class="menu-small" id="menuSettings">⚙ Настройки</button>
+        <button class="menu-small danger" id="menuNewGame" style="display: none;">🗑 Новая игра</button>
+      </div>
+    </div>
+    <div class="menu-version">v1.0</div>
+    <div class="menu-scene" aria-hidden="true">
+      <svg viewBox="0 0 480 220" preserveAspectRatio="xMidYMax meet">
+        <defs>
+          <linearGradient id="mgrnd" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#7cb87c"/>
+            <stop offset="55%" stop-color="#4a8a4a"/>
+            <stop offset="100%" stop-color="#2a5a2a"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Земля — травяная полоса -->
+        <path d="M0,190 Q240,182 480,190 L480,220 L0,220 Z" fill="url(#mgrnd)"/>
+        <path d="M0,190 Q240,182 480,190" fill="none" stroke="rgba(30,60,30,0.4)" stroke-width="1.2"/>
+
+        <!-- Башня из палочек. Балки — тонкие линии с закруглёнными концами (как в игре). -->
+        <g stroke="#a67c48" stroke-linecap="round" fill="none">
+          <!-- 3 вертикальные колонны, слегка сходятся кверху -->
+          <line x1="222" y1="188" x2="224" y2="78" stroke-width="4"/>
+          <line x1="240" y1="188" x2="240" y2="78" stroke-width="4"/>
+          <line x1="258" y1="188" x2="256" y2="78" stroke-width="4"/>
+          <!-- перекладины по ярусам -->
+          <line x1="220" y1="170" x2="260" y2="170" stroke-width="3.4"/>
+          <line x1="221" y1="150" x2="259" y2="150" stroke-width="3.4"/>
+          <line x1="222" y1="130" x2="258" y2="130" stroke-width="3.4"/>
+          <line x1="222" y1="110" x2="258" y2="110" stroke-width="3.4"/>
+          <line x1="223" y1="90"  x2="257" y2="90"  stroke-width="3.4"/>
+          <!-- пара диагоналей — «крест-накрест», как в настоящей башне -->
+          <line x1="222" y1="150" x2="240" y2="130" stroke-width="2.6" opacity="0.9"/>
+          <line x1="258" y1="150" x2="240" y2="130" stroke-width="2.6" opacity="0.9"/>
+          <line x1="222" y1="110" x2="240" y2="90"  stroke-width="2.6" opacity="0.9"/>
+          <line x1="256" y1="110" x2="240" y2="90"  stroke-width="2.6" opacity="0.9"/>
+        </g>
+        <!-- Блик на левой колонне — светлее верхняя часть балок -->
+        <g stroke="rgba(255,240,200,0.35)" stroke-linecap="round" fill="none" stroke-width="1">
+          <line x1="221" y1="186" x2="223" y2="80"/>
+          <line x1="239" y1="186" x2="239" y2="80"/>
+          <line x1="257" y1="186" x2="255" y2="80"/>
+        </g>
+
+        <!-- Крыша-пирамидка на верхушке (пара «наклонных» палочек) -->
+        <g stroke="#a67c48" stroke-linecap="round" fill="none" stroke-width="3.4">
+          <line x1="222" y1="78" x2="240" y2="64"/>
+          <line x1="258" y1="78" x2="240" y2="64"/>
+        </g>
+
+        <!-- Вишенка висит на стебельке СНИЗУ от крыши (внутри башни) -->
+        <g transform="translate(240,0)">
+          <!-- стебель вертикально вниз от кончика крыши -->
+          <path d="M0,64 Q-2,74 0,82" fill="none" stroke="#3a6a20" stroke-width="1.4" stroke-linecap="round"/>
+          <!-- листик -->
+          <ellipse cx="3" cy="72" rx="2.6" ry="1.5" fill="#4a8a30" transform="rotate(25 3 72)"/>
+          <!-- свечение -->
+          <circle cx="0" cy="90" r="10" fill="rgba(255,176,64,0.30)"/>
+          <circle cx="0" cy="90" r="14" fill="none" stroke="rgba(255,176,64,0.55)" stroke-width="1" stroke-dasharray="2 3"/>
+          <!-- вишня -->
+          <circle cx="0" cy="90" r="6" fill="#e02020"/>
+          <circle cx="-2" cy="88" r="1.8" fill="rgba(255,200,200,0.9)"/>
+          <circle cx="0" cy="90" r="6" fill="none" stroke="rgba(120,0,0,0.4)" stroke-width="0.6"/>
+        </g>
+
+        <!-- Круглые тики: чёрный шарик + цветная точка роли (как в игре)
+             + 3-пиковая корона с центральным пиком (не рога) -->
+        <!-- на земле: разнорабочий (оранжевая точка) несёт брусок над собой -->
+        <g transform="translate(206,184)">
+          <circle cx="0" cy="0" r="5" fill="#1a1a1a"/>
+          <circle cx="-1.5" cy="-1.8" r="1.2" fill="rgba(255,255,255,0.28)"/>
+          <circle cx="0" cy="0" r="1.4" fill="#c93"/>
+          <polygon points="-3.2,-3.8 -3.2,-7 -1.6,-5.2 0,-7.8 1.6,-5.2 3.2,-7 3.2,-3.8"
+                   fill="#e8b73a" stroke="#a87820" stroke-width="0.35" stroke-linejoin="round"/>
+        </g>
+        <!-- носимый брусок над первым тиком -->
+        <line x1="196" y1="174" x2="216" y2="174" stroke="#c9a06a" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="196" y1="174" x2="216" y2="174" stroke="rgba(60,35,15,0.4)" stroke-width="0.6"/>
+
+        <!-- ещё один на земле: лесоруб (зелёная точка) -->
+        <g transform="translate(220,184)">
+          <circle cx="0" cy="0" r="5" fill="#1a1a1a"/>
+          <circle cx="-1.5" cy="-1.8" r="1.2" fill="rgba(255,255,255,0.28)"/>
+          <circle cx="0" cy="0" r="1.4" fill="#2a2"/>
+          <polygon points="-3.2,-3.8 -3.2,-7 -1.6,-5.2 0,-7.8 1.6,-5.2 3.2,-7 3.2,-3.8"
+                   fill="#e8b73a" stroke="#a87820" stroke-width="0.35" stroke-linejoin="round"/>
+        </g>
+
+        <!-- тик на перекладине (средний ярус): разнорабочий -->
+        <g transform="translate(216,128)">
+          <circle cx="0" cy="0" r="4.6" fill="#1a1a1a"/>
+          <circle cx="-1.4" cy="-1.6" r="1.1" fill="rgba(255,255,255,0.28)"/>
+          <circle cx="0" cy="0" r="1.3" fill="#c93"/>
+          <polygon points="-3,-3.5 -3,-6.5 -1.5,-4.8 0,-7.2 1.5,-4.8 3,-6.5 3,-3.5"
+                   fill="#e8b73a" stroke="#a87820" stroke-width="0.35" stroke-linejoin="round"/>
+        </g>
+
+        <!-- тик на верхнем ярусе, прибивает перекладину: строитель (красная точка) -->
+        <g transform="translate(252,88)">
+          <circle cx="0" cy="0" r="4.6" fill="#1a1a1a"/>
+          <circle cx="-1.4" cy="-1.6" r="1.1" fill="rgba(255,255,255,0.28)"/>
+          <circle cx="0" cy="0" r="1.3" fill="#e33"/>
+          <polygon points="-3,-3.5 -3,-6.5 -1.5,-4.8 0,-7.2 1.5,-4.8 3,-6.5 3,-3.5"
+                   fill="#e8b73a" stroke="#a87820" stroke-width="0.35" stroke-linejoin="round"/>
+        </g>
+        <!-- молоток в «руке» верхнего тика -->
+        <line x1="252" y1="86" x2="256" y2="80" stroke="#5a3a20" stroke-width="1.6" stroke-linecap="round"/>
+        <rect x="254" y="77" width="6" height="3.2" rx="0.8" fill="#666"/>
+        <rect x="254" y="77" width="6" height="1" rx="0.4" fill="#9a9a9a"/>
+      </svg>
+    </div>
+  </div>
+</div>
+<div class="modal" id="confirmModal">
+  <div class="confirm-content">
+    <div class="confirm-glow"></div>
+    <div class="confirm-title">Начать новую игру?</div>
+    <div class="confirm-text">Текущий прогресс будет удалён безвозвратно.</div>
+    <div class="confirm-buttons">
+      <button class="confirm-btn cancel" id="confirmCancel">Отмена</button>
+      <button class="confirm-btn ok" id="confirmOk">Начать заново</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="treeModal">
+  <div class="modal-content">
+    <div class="modal-header ui-header">
+      <div class="ui-tabs">
+        <button class="ui-tab-btn active" data-tab="tree" title="Древо">🌳</button>
+        <button class="ui-tab-btn" data-tab="quests" title="Задания">📜</button>
+        <button class="ui-tab-btn" data-tab="settings" title="Настройки">⚙</button>
+      </div>
+      <div class="currency-row no-drag" style="margin-left:auto; margin-right:10px;">
+        <span class="c-shard">◆ <span id="treeShards">0</span></span>
+        <span class="c-gold">◉ <span id="treeGold">0</span></span>
+        <span class="c-cherry">🍒 <span id="treeCherries">0</span></span>
+      </div>
+      <button class="modal-close" id="treeResetBtn" title="Сбросить все навыки"
+              style="width:auto; padding:0 10px; font-size:13px; color:#b03030;
+                     border-color:#f0c0c0; background:#fff5f5; margin-right:6px;">♻ Сброс</button>
+      <button class="modal-close" id="treeClose">×</button>
+    </div>
+    <div class="ui-body">
+      <div class="ui-tab active" data-tab="tree">
+        <div class="tree-viewport" id="treeViewport">
+          <div class="tree-inner" id="treeInner"></div>
+          <div class="tree-hint">🖱 drag — перемещение · колесо — зум</div>
+        </div>
+      </div>
+      <div class="ui-tab" data-tab="quests">
+        <div id="questList"></div>
+      </div>
+      <div class="ui-tab" data-tab="settings">
+        <div class="modal-body">
+          <div class="setting-row" style="border-bottom:2px solid #ececf4; padding-bottom:12px; margin-bottom:4px;">
+            <span>🎨 Качество графики</span>
+            <select id="optGraphics" style="font: 600 13px system-ui, sans-serif; padding: 6px 10px; border-radius: 8px; border: 1px solid #ddd; background: #fff; color: #333; cursor: pointer;">
+              <option value="auto">Авто</option>
+              <option value="ultra">Ультра</option>
+              <option value="high">Высокая</option>
+              <option value="medium">Средняя</option>
+              <option value="low">Низкая</option>
+            </select>
+          </div>
+          <div class="setting-row"><span>Показывать FPS</span>
+            <label class="switch"><input type="checkbox" id="optFPS"><span class="slider"></span></label></div>
+          <div class="setting-row"><span>Меньше облаков</span>
+            <label class="switch"><input type="checkbox" id="optClouds"><span class="slider"></span></label></div>
+          <div class="setting-row"><span>Оптимизация обломков</span>
+            <label class="switch"><input type="checkbox" id="optDebris"><span class="slider"></span></label></div>
+          <div class="setting-row"><span>Тряска экрана</span>
+            <label class="switch"><input type="checkbox" id="optShake" checked><span class="slider"></span></label></div>
+          <div class="setting-row" style="border-top:2px solid #ececf4; margin-top:8px; padding-top:14px;">
+            <span>🔊 Звук</span>
+            <label class="switch"><input type="checkbox" id="optSound" checked><span class="slider"></span></label></div>
+          <div class="setting-row">
+            <span>Громкость</span>
+            <input type="range" id="optVolume" min="0" max="100" value="32" style="flex:1; max-width:180px;">
+          </div>
+          <div class="setting-row" style="border-top:2px solid #ececf4; margin-top:8px; padding-top:14px;">
+            <span>🎵 Музыка</span>
+            <label class="switch"><input type="checkbox" id="optMusic" checked><span class="slider"></span></label></div>
+          <div class="setting-row">
+            <span>Громкость музыки</span>
+            <input type="range" id="optMusicVol" min="0" max="100" value="35" style="flex:1; max-width:180px;">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="traderPanel">
+  <div class="tr-header">
+    <span>🛒 Торговец</span>
+    <span class="gold-val">◉ <span id="trGoldVal">0</span></span>
+    <span id="trTimer" title="До отъезда"
+          style="font-size:12px; color:#8a6a30; font-weight:700;
+                 background:#fff8e0; border:1px solid #f0dca0;
+                 border-radius:10px; padding:2px 8px; margin-left:auto;
+                 margin-right:6px; min-width:52px; text-align:center;
+                 font-variant-numeric:tabular-nums;">⏱ —</span>
+    <button class="close-btn" id="traderMin" title="Свернуть">–</button>
+    <button class="close-btn" id="traderClose" title="Прогнать">×</button>
+  </div>
+  <div class="tr-body">
+    <div class="tr-section">Купить</div>
+    <div class="tr-items" id="traderBuyItems"></div>
+    <div class="tr-section">Продать</div>
+    <div class="tr-items" id="traderSellItems"></div>
+    <div class="tr-section">Массовая продажа</div>
+    <div style="display:flex; flex-direction:column; gap:6px;">
+      <div style="display:flex; align-items:center; gap:6px; font-size:11px;">
+        <span style="min-width:60px;">Доски:</span>
+        <input type="range" id="sellBoardRange" min="0" max="24" value="0" style="flex:1;">
+        <span id="sellBoardVal" style="min-width:32px; text-align:right;">0/0</span>
+        <button class="dbg-btn" onclick="doMassSellBoard()" style="font-size:10px;">→ ◉</button>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px; font-size:11px;">
+        <span style="min-width:60px;">Гвозди:</span>
+        <input type="range" id="sellNailRange" min="0" max="50" value="0" style="flex:1;">
+        <span id="sellNailVal" style="min-width:32px; text-align:right;">0/0</span>
+        <button class="dbg-btn" onclick="doMassSellNail()" style="font-size:10px;">→ ◉</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal" id="resetTreeModal" style="z-index:25;">
+  <div class="modal-content small" style="width: min(92vw, 440px);">
+    <div class="modal-header">
+      <span>♻ Сброс древа навыков</span>
+      <button class="modal-close" id="resetTreeClose">×</button>
+    </div>
+    <div class="modal-body" style="padding: 16px 20px 18px;">
+      <div style="font-size:13px; line-height:1.55; color:#444;">
+        Вы хотите сбросить улучшение дерева навыков?<br>
+        После сброса будет возвращено:
+      </div>
+      <div id="resetTreeRefund" style="margin:14px 0 4px; display:flex;
+           flex-direction:column; gap:7px; font-size:14px; font-weight:700;"></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:16px;">
+        <button id="resetTreeCancel" style="background:#f4f4f8; border:1px solid #ddd;
+          border-radius:8px; padding:8px 16px; cursor:pointer; font-weight:600;
+          color:#666; font-size:12px;">Отмена</button>
+        <button id="resetTreeConfirm" style="background:linear-gradient(180deg,#ff8080,#e04040);
+          color:#fff; border:1px solid #a02020; border-radius:8px; padding:8px 18px;
+          font-weight:700; cursor:pointer; font-size:12px;">Сброс</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="js/00-config.js"></script>
+<script src="js/01-core.js"></script>
+<script src="js/02-audio.js"></script>
+<script src="js/03-particles.js"></script>
+<script src="js/04-environment.js"></script>
+<script src="js/05-trees.js"></script>
+<script src="js/06-sticks.js"></script>
+<script src="js/07-building.js"></script>
+<script src="js/08-tiks.js"></script>
+<script src="js/09-enemies.js"></script>
+<script src="js/10-bosses.js"></script>
+<script src="js/11-king.js"></script>
+<script src="js/12-trader.js"></script>
+<script src="js/13-skills.js"></script>
+<script src="js/14-quests.js"></script>
+<script src="js/15-save.js"></script>
+<script src="js/16-render.js"></script>
+<script src="js/17-input.js"></script>
+<script src="js/18-main.js"></script>
+<script src="debug.js"></script>
+</body>
+</html>
